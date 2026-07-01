@@ -1,0 +1,11 @@
+[project]
+name = "agent-gateway"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.111.0",
+    "openai>=1.55",
+    "pydantic==2.7.4",
+    "uvicorn==0.30.1",
+]

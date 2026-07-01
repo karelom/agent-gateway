@@ -37,6 +37,8 @@ app/main.py  (FastAPI)
 | `app/schemas.py` | Pydantic 請求/回應模型:`TaskRequest{prompt, file_type}`、`TaskResponse{status, dispatcher, code}` | 已實作(最小可用版本) |
 | `app/services/llm_service.py` | `LLMService`:封裝本地與雲端兩個 LLM client,提供 `predict_route`(路由判斷)、`generate_local`、`generate_cloud` | 本地端(LM Studio + `qwen/qwen3.5-9b`)已驗證可完整跑通;雲端 client 仍為**佔位設定**(見下方「已知限制」) |
 | `app/services/verify_service.py` | `VerifyService.verify_code`:目前針對 Python 用 `py_compile` 做語法檢查;TypeScript/JavaScript 尚未實作(直接視為通過) | 部分實作 |
+| `app/services/usage_logger.py` | `log_usage()`:把每次請求的路由結果追加寫入 `logs/usage.jsonl`(JSONL,一行一筆) | 已實作 |
+| `scripts/usage_report.py` | 讀取 `logs/usage.jsonl`,印出用量統計報表(狀態/路由/dispatcher 分布、fallback 比例、平均延遲、常見錯誤) | 已實作 |
 | `app/config.py` | 預留給集中管理設定(如 API 金鑰、本地模型 endpoint)的模組 | 空檔案,尚未實作 |
 | `app/router.py` | 預留給拆分路由(目前路由邏輯內嵌在 `main.py`) | 空檔案,尚未實作 |
 
@@ -65,6 +67,20 @@ app/main.py  (FastAPI)
 修正後已用真實 LM Studio 實測 LOCAL 全流程成功案例(`🤖 [Route] → ✅ [Verify]`,回應 `status=success, dispatcher=LOCAL`)。
 
 若之後更換本地模型或 LM Studio 版本,`model=` 字串與上述 quirks 可能需要重新確認。
+
+## 用量紀錄(usage logging)
+
+`app/main.py` 的 `handle_agent_task` 每次請求都會呼叫 `log_usage()`,把結果追加寫入 `logs/usage.jsonl`(此檔案已加入 `.gitignore`,不進版控,因為可能含 prompt 內容)。記錄的欄位包含:
+
+- `route`(初步路由判斷)、`dispatcher`(最終服務來源)、`status`(`success` / `fallback_success` / `error`)
+- `fallback`(是否觸發降級)、`verify_error`(驗證失敗原因)、`error`(請求例外訊息)
+- `prompt_chars`、`latency_ms`、`usage`(本地/雲端各自的 token 用量,取自 API 回應的 `usage` 欄位)
+
+整個 handler 包了一層 try/except,**連失敗的請求也會被記錄**(狀態記為 `error`),避免只看得到成功案例而忽略了實際失敗率。
+
+跑 `uv run python scripts/usage_report.py` 可以看到統計報表(總請求數、狀態/路由/dispatcher 分布百分比、LOCAL fallback 到 CLOUD 的比例、平均延遲、最常見的驗證/請求錯誤)。
+
+**目前實測結果**:因為 `cloud_client` 還是佔位金鑰,CLOUD 路徑的請求在報表裡會顯示成 `status=error`(401 Invalid Anthropic API Key),而不是真正的雲端用量數字——LOCAL 路徑(LM Studio)則會顯示真實的 token 用量。等 `cloud_client` 換成真實金鑰後,報表才會反映真正的雲端花費。
 
 ## 已知限制(範圍外,待後續開發)
 

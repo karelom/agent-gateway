@@ -50,16 +50,18 @@ class LLMService:
         except Exception:
             return "CLOUD" # 發生異常時，安全降級至雲端
 
-    async def generate_local(self, prompt: str) -> str:
+    async def generate_local(self, prompt: str) -> tuple[str, dict]:
         response = await self.local_client.chat.completions.create(
             model="qwen/qwen3.5-9b",
             messages=[{"role": "user", "content": prompt}]
         )
-        return _strip_code_fence(response.choices[0].message.content)
+        usage = response.usage.model_dump() if response.usage else {}
+        return _strip_code_fence(response.choices[0].message.content), usage
 
-    async def generate_cloud(self, prompt: str) -> str:
+    async def generate_cloud(self, prompt: str) -> tuple[str, dict]:
         response = await self.cloud_client.chat.completions.create(
             model="claude-3-5-sonnet",
             messages=[{"role": "user", "content": prompt}]
         )
-        return response.choices[0].message.content
+        usage = response.usage.model_dump() if response.usage else {}
+        return response.choices[0].message.content, usage

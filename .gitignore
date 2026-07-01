@@ -11,3 +11,6 @@ wheels/
 
 # Claude Code local state
 .claude/
+
+# Usage logs (runtime data, may contain prompt content)
+logs/
